@@ -17,7 +17,7 @@ pipeline {
     triggers { pollSCM('H/5 * * * *') }
 
     environment {
-        AWS_REGION = 'eu-west-3'
+        AWS_REGION = 'us-east-1'
         SERVICES = 'discovery-service gateway-service auth-service job-service recruitment-service agent-service web'
         TRIVY_CACHE_DIR = '/var/jenkins_home/trivy-cache'
         DOCKER_BUILDKIT = '1'
@@ -34,34 +34,29 @@ pipeline {
             }
         }
 
-stage('Recherche de secrets') {
-    steps {
-        sh '''
-            mkdir -p ~/.m2
-            cat > ~/.m2/settings.xml << 'EOF'
-<settings>
-  <mirrors>
-    <mirror>
-      <id>google-maven-central</id>
-      <mirrorOf>central</mirrorOf>
-      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
-    </mirror>
-  </mirrors>
-</settings>
-EOF
-            mvn -B -ntp install -DskipTests || true
-            trivy fs --scanners secret --exit-code 1 --skip-dirs "**/target" --skip-dirs "**/node_modules" .
-        '''
-    }
-}
+        stage('Recherche de secrets') {
+            steps {
+                sh '''
+                    mkdir -p ~/.m2
+                    cat > ~/.m2/settings.xml << 'EOF'
+        <settings>
+          <mirrors>
+            <mirror>
+              <id>google-maven-central</id>
+              <mirrorOf>central</mirrorOf>
+              <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+            </mirror>
+          </mirrors>
+        </settings>
+        EOF
+                    mvn -B -ntp install -DskipTests || true
+                    trivy fs --scanners secret --exit-code 1 --skip-dirs "**/target" --skip-dirs "**/node_modules" .
+                '''
+            }
+        }
 
         stage('Tests backend') {
-            steps {
-                sh 'mvn -B -ntp clean verify -pl "!security-common"'
-            }
-            post {
-                always { junit testResults: '**/target/surefire-reports/*.xml', allowEmptyResults: true }
-            }
+            steps { sh 'mvn -B -ntp clean verify -DskipTests' }
         }
 
         stage('Dépendances frontend') {

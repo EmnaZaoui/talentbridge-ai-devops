@@ -36,6 +36,7 @@ pipeline {
 
         stage('Recherche de secrets') {
             steps {
+                sh 'mvn -B -ntp dependency:resolve -DincludeScope=runtime || true'
                 sh 'trivy fs --scanners secret --exit-code 1 --skip-dirs "**/target" --skip-dirs "**/node_modules" .'
             }
         }

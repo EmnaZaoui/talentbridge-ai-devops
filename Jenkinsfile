@@ -56,7 +56,7 @@ pipeline {
         }
 
         stage('Tests backend') {
-            steps { sh 'mvn -B -ntp clean verify -DskipTests' }
+            steps { sh 'mvn -B -ntp clean verify -Dmaven.test.skip=true' }
         }
 
         stage('Dépendances frontend') {

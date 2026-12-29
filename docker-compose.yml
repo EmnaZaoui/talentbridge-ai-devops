@@ -1,0 +1,110 @@
+name: talentbridge
+
+x-java: &java
+  restart: unless-stopped
+  mem_limit: 768m
+
+x-eureka: &eureka
+  EUREKA_URL: http://discovery-service:8761/eureka
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+
+x-db: &db
+  EUREKA_URL: http://discovery-service:8761/eureka
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+  DB_HOST: postgres
+  DB_USERNAME: postgres
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD}
+  JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET}
+
+x-depends: &depends
+  postgres: { condition: service_healthy }
+  discovery-service: { condition: service_healthy }
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "ai_db"]
+      interval: 5s
+      retries: 20
+
+  discovery-service:
+    <<: *java
+    image: talentbridge/discovery-service:${TAG:-dev}
+    build: { context: ., dockerfile: discovery-service/Dockerfile }
+    ports: ["127.0.0.1:8761:8761"]
+
+  auth-service:
+    <<: *java
+    image: talentbridge/auth-service:${TAG:-dev}
+    build: { context: ., dockerfile: auth-service/Dockerfile }
+    environment: *db
+    depends_on: *depends
+    ports: ["127.0.0.1:8081:8081"]
+
+  job-service:
+    <<: *java
+    image: talentbridge/job-service:${TAG:-dev}
+    build: { context: ., dockerfile: job-service/Dockerfile }
+    environment: *db
+    depends_on: *depends
+    ports: ["127.0.0.1:8082:8082"]
+
+  recruitment-service:
+    <<: *java
+    image: talentbridge/recruitment-service:${TAG:-dev}
+    build: { context: ., dockerfile: recruitment-service/Dockerfile }
+    environment: *db
+    depends_on: *depends
+    volumes: ["cvdata:/app/storage/cvs"]
+    ports: ["127.0.0.1:8083:8083"]
+
+  agent-service:
+    <<: *java
+    mem_limit: 1g
+    image: talentbridge/agent-service:${TAG:-dev}
+    build: { context: ., dockerfile: agent-service/Dockerfile }
+    environment:
+      <<: *db
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:8b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text:latest}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on: *depends
+    ports: ["127.0.0.1:8084:8084"]
+
+  gateway-service:
+    <<: *java
+    image: talentbridge/gateway-service:${TAG:-dev}
+    build: { context: ., dockerfile: gateway-service/Dockerfile }
+    environment:
+      <<: *eureka
+      FRONTEND_URL: http://localhost:4200
+    depends_on:
+      discovery-service: { condition: service_healthy }
+    ports: ["127.0.0.1:8080:8080"]
+
+  web:
+    image: talentbridge/web:${TAG:-dev}
+    build: ./talentbridge-web
+    restart: unless-stopped
+    depends_on:
+      gateway-service: { condition: service_healthy }
+    ports: ["127.0.0.1:4200:8080"]
+
+  # facultatif : Ollama dans Docker
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    volumes: ["ollama:/root/.ollama"]
+
+volumes:
+  pgdata:
+  cvdata:
+  ollama:

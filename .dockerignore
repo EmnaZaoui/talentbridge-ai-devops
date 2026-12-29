@@ -1,0 +1,11 @@
+.git
+.idea
+**/*.iml
+**/target
+**/node_modules
+**/.angular
+**/dist
+**/storage
+**/.env
+**/*.log
+talentbridge-web

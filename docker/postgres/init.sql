@@ -1,0 +1,4 @@
+CREATE DATABASE auth_db;
+CREATE DATABASE job_db;
+CREATE DATABASE recruitment_db;
+CREATE DATABASE ai_db;

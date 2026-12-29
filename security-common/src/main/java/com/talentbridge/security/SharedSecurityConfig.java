@@ -23,7 +23,7 @@ public class SharedSecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
-                                "/actuator/health", "/error",
+                                "/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/error",
                                 "/api/jobs/status", "/api/recruitment/status/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(

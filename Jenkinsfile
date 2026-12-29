@@ -4,14 +4,13 @@ pipeline {
     options {
         timestamps()
         disableConcurrentBuilds()
-        timeout(time: 90, unit: 'MINUTES')
+        timeout(time: 60, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
     parameters {
         booleanParam(name: 'PUSH_TO_ECR', defaultValue: false, description: 'Publier sur AWS ECR')
-        booleanParam(name: 'IGNORE_UNFIXED', defaultValue: false,
-                     description: 'Ne pas bloquer sur les CVE sans correctif')
+        booleanParam(name: 'IGNORE_UNFIXED', defaultValue: false, description: 'Ne pas bloquer sur les CVE sans correctif')
     }
 
     triggers { pollSCM('H/5 * * * *') }
@@ -19,7 +18,8 @@ pipeline {
     environment {
         AWS_REGION = 'us-east-1'
         SERVICES = 'discovery-service gateway-service auth-service job-service recruitment-service agent-service web'
-        TRIVY_CACHE_DIR = '/var/jenkins_home/trivy-cache'
+        TRIVY_IMAGE = 'aquasec/trivy:0.77.0'
+        TRIVY_CACHE = '/var/jenkins_home/trivy-cache'
         DOCKER_BUILDKIT = '1'
     }
 
@@ -38,9 +38,25 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p ~/.m2
-                    printf '<?xml version="1.0" encoding="UTF-8"?>\\n<settings><mirrors><mirror><id>google</id><mirrorOf>central</mirrorOf><url>https://maven-central.storage-download.googleapis.com/maven2/</url></mirror></mirrors></settings>' > ~/.m2/settings.xml
+                    rm -f ~/.m2/settings.xml
                     mvn -B -ntp install -Dmaven.test.skip=true || true
-                    trivy fs --scanners secret --exit-code 1 --skip-dirs "**/target" --skip-dirs "**/node_modules" .
+                '''
+                sh '''
+                    docker run --rm \
+                        -v "$WORKSPACE:/src" \
+                        -v "$TRIVY_CACHE:/root/.cache/trivy" \
+                        $TRIVY_IMAGE fs --scanners secret --exit-code 1 \
+                        --skip-dirs "**/target" --skip-dirs "**/node_modules" /src
+                '''
+            }
+        }
+
+        stage('Téléchargement de la base Trivy') {
+            steps {
+                sh '''
+                    docker run --rm \
+                        -v "$TRIVY_CACHE:/root/.cache/trivy" \
+                        $TRIVY_IMAGE image --download-db-only
                 '''
             }
         }
@@ -51,7 +67,13 @@ pipeline {
 
         stage('Dépendances frontend') {
             steps {
-                sh 'trivy fs --scanners vuln --severity CRITICAL --exit-code 1 talentbridge-web'
+                sh '''
+                    docker run --rm \
+                        -v "$WORKSPACE/talentbridge-web:/src" \
+                        -v "$TRIVY_CACHE:/root/.cache/trivy" \
+                        $TRIVY_IMAGE fs --skip-db-update --scanners vuln \
+                        --severity CRITICAL --exit-code 1 /src
+                '''
             }
         }
 
@@ -60,9 +82,7 @@ pipeline {
                 script {
                     env.SERVICES.split(' ').each { service ->
                         stage("Build ${service}") {
-                            def args = service == 'web'
-                                ? 'talentbridge-web'
-                                : "-f ${service}/Dockerfile ."
+                            def args = service == 'web' ? 'talentbridge-web' : "-f ${service}/Dockerfile ."
                             sh "docker build --pull -t talentbridge/${service}:${env.TAG} ${args}"
                         }
                     }
@@ -78,9 +98,20 @@ pipeline {
                     def failed = []
                     env.SERVICES.split(' ').each { service ->
                         def image = "talentbridge/${service}:${env.TAG}"
-                        sh "trivy image --scanners vuln --severity HIGH,CRITICAL -o reports/${service}.txt ${image}"
-                        def code = sh(returnStatus: true, script:
-                            "trivy image --scanners vuln --severity CRITICAL ${unfixed} --exit-code 1 ${image}")
+                        sh """
+                            docker run --rm \
+                                -v /var/run/docker.sock:/var/run/docker.sock \
+                                -v "$TRIVY_CACHE:/root/.cache/trivy" \
+                                $TRIVY_IMAGE image --skip-db-update --scanners vuln \
+                                --severity HIGH,CRITICAL ${image} > reports/${service}.txt
+                        """
+                        def code = sh(returnStatus: true, script: """
+                            docker run --rm \
+                                -v /var/run/docker.sock:/var/run/docker.sock \
+                                -v "$TRIVY_CACHE:/root/.cache/trivy" \
+                                $TRIVY_IMAGE image --skip-db-update --scanners vuln \
+                                --severity CRITICAL ${unfixed} --exit-code 1 ${image}
+                        """)
                         if (code != 0) failed << service
                     }
                     if (failed) error "Analyse Trivy en échec : ${failed.join(', ')}"

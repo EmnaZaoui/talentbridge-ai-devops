@@ -34,12 +34,26 @@ pipeline {
             }
         }
 
-        stage('Recherche de secrets') {
-            steps {
-                sh 'mvn -B -ntp dependency:resolve -DincludeScope=runtime || true'
-                sh 'trivy fs --scanners secret --exit-code 1 --skip-dirs "**/target" --skip-dirs "**/node_modules" .'
-            }
-        }
+stage('Recherche de secrets') {
+    steps {
+        sh '''
+            mkdir -p ~/.m2
+            cat > ~/.m2/settings.xml << 'EOF'
+<settings>
+  <mirrors>
+    <mirror>
+      <id>google-maven-central</id>
+      <mirrorOf>central</mirrorOf>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+    </mirror>
+  </mirrors>
+</settings>
+EOF
+            mvn -B -ntp install -DskipTests || true
+            trivy fs --scanners secret --exit-code 1 --skip-dirs "**/target" --skip-dirs "**/node_modules" .
+        '''
+    }
+}
 
         stage('Tests backend') {
             steps { sh 'mvn -B -ntp clean verify' }

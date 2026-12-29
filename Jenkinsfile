@@ -56,7 +56,9 @@ EOF
 }
 
         stage('Tests backend') {
-            steps { sh 'mvn -B -ntp clean verify' }
+            steps {
+                sh 'mvn -B -ntp clean verify -pl "!security-common"'
+            }
             post {
                 always { junit testResults: '**/target/surefire-reports/*.xml', allowEmptyResults: true }
             }

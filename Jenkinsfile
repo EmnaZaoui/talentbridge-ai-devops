@@ -19,7 +19,6 @@ pipeline {
         AWS_REGION = 'us-east-1'
         SERVICES = 'discovery-service gateway-service auth-service job-service recruitment-service agent-service web'
         TRIVY_IMAGE = 'aquasec/trivy:0.77.0'
-        TRIVY_CACHE = '/var/jenkins_home/trivy-cache'
         DOCKER_BUILDKIT = '1'
     }
 
@@ -44,19 +43,9 @@ pipeline {
                 sh '''
                     docker run --rm \
                         -v "$WORKSPACE:/src" \
-                        -v "$TRIVY_CACHE:/root/.cache/trivy" \
                         $TRIVY_IMAGE fs --scanners secret --exit-code 1 \
+                        --db-repository ghcr.io/aquasecurity/trivy-db:2 \
                         --skip-dirs "**/target" --skip-dirs "**/node_modules" /src
-                '''
-            }
-        }
-
-        stage('Téléchargement de la base Trivy') {
-            steps {
-                sh '''
-                    docker run --rm \
-                        -v "$TRIVY_CACHE:/root/.cache/trivy" \
-                        $TRIVY_IMAGE image --download-db-only
                 '''
             }
         }
@@ -70,8 +59,7 @@ pipeline {
                 sh '''
                     docker run --rm \
                         -v "$WORKSPACE/talentbridge-web:/src" \
-                        -v "$TRIVY_CACHE:/root/.cache/trivy" \
-                        $TRIVY_IMAGE fs --skip-db-update --scanners vuln \
+                        $TRIVY_IMAGE fs --scanners vuln \
                         --severity CRITICAL --exit-code 1 /src
                 '''
             }
@@ -101,15 +89,13 @@ pipeline {
                         sh """
                             docker run --rm \
                                 -v /var/run/docker.sock:/var/run/docker.sock \
-                                -v "$TRIVY_CACHE:/root/.cache/trivy" \
-                                $TRIVY_IMAGE image --skip-db-update --scanners vuln \
+                                $TRIVY_IMAGE image \
                                 --severity HIGH,CRITICAL ${image} > reports/${service}.txt
                         """
                         def code = sh(returnStatus: true, script: """
                             docker run --rm \
                                 -v /var/run/docker.sock:/var/run/docker.sock \
-                                -v "$TRIVY_CACHE:/root/.cache/trivy" \
-                                $TRIVY_IMAGE image --skip-db-update --scanners vuln \
+                                $TRIVY_IMAGE image \
                                 --severity CRITICAL ${unfixed} --exit-code 1 ${image}
                         """)
                         if (code != 0) failed << service

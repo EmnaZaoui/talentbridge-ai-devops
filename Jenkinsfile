@@ -17,9 +17,8 @@ pipeline {
 
     environment {
         AWS_REGION = 'us-east-1'
-        SERVICES = 'discovery-service gateway-service auth-service job-service recruitment-service agent-service web'
+        SERVICES = 'discovery-service gateway-service auth-service job-service recruitment-service agent-service'
         TRIVY_IMAGE = 'aquasec/trivy:0.77.0'
-        TRIVY_DB_REPOS = 'ghcr.io/aquasecurity/trivy-db:2 public.ecr.aws/aquasecurity/trivy-db:2'
         DOCKER_BUILDKIT = '1'
     }
 
@@ -54,24 +53,12 @@ pipeline {
             steps { sh 'mvn -B -ntp clean verify -Dmaven.test.skip=true' }
         }
 
-        stage('Dépendances frontend') {
-            steps {
-                sh '''
-                    docker run --rm \
-                        -v "$WORKSPACE/talentbridge-web:/src" \
-                        $TRIVY_IMAGE fs --scanners vuln \
-                        --severity CRITICAL --exit-code 1 /src
-                '''
-            }
-        }
-
         stage('Build des images') {
             steps {
                 script {
                     env.SERVICES.split(' ').each { service ->
                         stage("Build ${service}") {
-                            def args = service == 'web' ? 'talentbridge-web' : "-f ${service}/Dockerfile ."
-                            sh "docker build --pull -t talentbridge/${service}:${env.TAG} ${args}"
+                            sh "docker build --pull -t talentbridge/${service}:${env.TAG} -f ${service}/Dockerfile ."
                         }
                     }
                 }

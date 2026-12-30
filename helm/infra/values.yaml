@@ -7,3 +7,15 @@ config:
   OLLAMA_URL: http://ollama:11434
   OLLAMA_MODEL: llama3.2:3b
   OLLAMA_EMBEDDING_MODEL: nomic-embed-text:latest
+networkPolicy:
+  enabled: true
+  rules:
+    web: { port: 8080 }
+    gateway-service: { port: 8080, monitoring: true, from: [web] }
+    discovery-service: { port: 8761, monitoring: true, from: [gateway-service, auth-service, job-service, recruitment-service, agent-service] }
+    auth-service: { port: 8081, monitoring: true, from: [gateway-service] }
+    job-service: { port: 8082, monitoring: true, from: [gateway-service, auth-service, recruitment-service, agent-service] }
+    recruitment-service: { port: 8083, monitoring: true, from: [gateway-service, agent-service] }
+    agent-service: { port: 8084, monitoring: true, from: [gateway-service] }
+    postgres: { port: 5432, from: [auth-service, job-service, recruitment-service, agent-service] }
+    ollama: { port: 11434, from: [agent-service] }

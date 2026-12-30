@@ -13,10 +13,10 @@ spec:
     metadata:
       labels:
         app: {{ .Chart.Name }}
-        { { - with .Values.podAnnotations } }
+        {{- with .Values.podAnnotations }}
         annotations:
-          { { - toYaml . | nindent 8 } }
-        { { - end } }
+          {{ - toYaml . | nindent 8 }}
+        {{- end }}
 
     spec:
       enableServiceLinks: false

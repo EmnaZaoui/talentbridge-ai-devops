@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Service
+metadata: { name: __NAME__, namespace: talentbridge }
+spec:
+  selector: { app: __NAME__ }
+  ports: [{ port: __PORT__, targetPort: __PORT__ }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: __NAME__, namespace: talentbridge }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: __NAME__ } }
+  template:
+    metadata: { labels: { app: __NAME__ } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: app
+          image: __IMAGE__
+          ports: [{ containerPort: __PORT__ }]
+          securityContext: { allowPrivilegeEscalation: false }
+          envFrom:
+            - configMapRef: { name: talentbridge-config }
+            - secretRef: { name: __SECRET__, optional: true }
+          resources:
+            requests: { cpu: 100m, memory: 450Mi }
+            limits: { memory: __MEM__ }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: __PORT__ }
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: __PORT__ }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: __PORT__ }

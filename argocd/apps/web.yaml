@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/EmnaZaoui/talentbridge-ai-devops.git
+    targetRevision: main
+    path: helm/web
+    helm:
+      valueFiles: [values.yaml, ../environments/aws.yaml]
+      parameters:
+        - name: service.allowedCidr
+          value: 197.238.48.217/32
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: talentbridge
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: talentbridge
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-connection-idle-timeout: "900"
+spec:
+  type: LoadBalancer
+  loadBalancerSourceRanges: ["197.238.48.217/32"]
+  selector: { app: web }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web, namespace: talentbridge }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 101 }
+      containers:
+        - name: web
+          image: 810608011728.dkr.ecr.us-east-1.amazonaws.com/talentbridge/web:e8deca89
+          ports: [{ containerPort: 8080 }]
+          env:
+            - name: GATEWAY_URL
+              value: http://gateway-service.talentbridge.svc.cluster.local:8080
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }

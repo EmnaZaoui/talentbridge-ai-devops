@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Service
+metadata: { name: agent-service, namespace: talentbridge }
+spec:
+  selector: { app: agent-service }
+  ports: [{ port: 8084, targetPort: 8084 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: agent-service, namespace: talentbridge }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: agent-service } }
+  template:
+    metadata: { labels: { app: agent-service } }
+    spec:
+      enableServiceLinks: false
+
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: app
+          image: 810608011728.dkr.ecr.us-east-1.amazonaws.com/talentbridge/agent-service:e8deca89
+          ports: [{ containerPort: 8084 }]
+          securityContext: { allowPrivilegeEscalation: false }
+          envFrom:
+            - configMapRef: { name: talentbridge-config }
+            - secretRef: { name: talentbridge-secrets, optional: true }
+          resources:
+            requests: { cpu: 100m, memory: 450Mi }
+            limits: { memory: 1Gi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8084 }
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8084 }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8084 }

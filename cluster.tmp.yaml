@@ -1,0 +1,23 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: talentbridge
+  region: us-east-1
+  version: "1.36"
+iam:
+  serviceRoleARN: arn:aws:iam::810608011728:role/LabRole
+  withOIDC: false
+availabilityZones: [us-east-1a, us-east-1b]
+vpc:
+  cidr: 10.20.0.0/16
+  nat:
+    gateway: Disable
+managedNodeGroups:
+  - name: workers
+    instanceType: t3.large
+    desiredCapacity: 3
+    minSize: 2
+    maxSize: 3
+    volumeSize: 30
+    iam:
+      instanceRoleARN: arn:aws:iam::810608011728:role/LabRole

@@ -15,6 +15,7 @@ spec:
     metadata: { labels: { app: __NAME__ } }
     spec:
       enableServiceLinks: false
+
       automountServiceAccountToken: false
       securityContext: { runAsNonRoot: true, runAsUser: 10001 }
       containers:

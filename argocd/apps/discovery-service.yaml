@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: discovery-service
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/EmnaZaoui/talentbridge-ai-devops.git
+    targetRevision: main
+    path: helm/discovery-service
+    helm:
+      valueFiles: [values.yaml, ../environments/aws.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: talentbridge
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

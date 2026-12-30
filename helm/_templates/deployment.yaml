@@ -15,7 +15,7 @@ spec:
         app: {{ .Chart.Name }}
         {{- with .Values.podAnnotations }}
         annotations:
-          {{ - toYaml . | nindent 8 }}
+          {{- toYaml . | nindent 8 }}
         {{- end }}
 
     spec:

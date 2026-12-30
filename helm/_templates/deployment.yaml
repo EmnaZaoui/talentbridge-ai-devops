@@ -29,6 +29,10 @@ spec:
             - containerPort: {{ .Values.containerPort }}
           securityContext:
             allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
           {{- with .Values.envFrom }}
           envFrom:
             {{- toYaml . | nindent 12 }}

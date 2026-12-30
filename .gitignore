@@ -48,3 +48,4 @@ talentbridge-web/.vscode/
 *.log
 
 .envargocd/apps/web.yaml
+.env

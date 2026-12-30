@@ -1,8 +1,55 @@
 server:
+  retention: 7d
+  strategy: { type: Recreate }
+  global: { scrape_interval: 30s }
   persistentVolume:
     enabled: true
     size: 5Gi
     storageClass: tb-gp3
+  resources:
+    requests: { cpu: 100m, memory: 400Mi }
+    limits: { memory: 1Gi }
 alertmanager:
-  persistence:
-    enabled: false
+  persistence: { enabled: false }
+prometheus-pushgateway:
+  enabled: false
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: talentbridge
+        rules:
+          - alert: ServiceIndisponible
+            expr: kube_deployment_status_replicas_available{namespace="talentbridge"} < 1
+            for: 1m
+            labels: { severity: critical }
+            annotations: { summary: "{{ $labels.deployment }} est indisponible" }
+          - alert: TauxErreurEleve
+            expr: |
+              sum by (app) (rate(http_server_requests_seconds_count{namespace="talentbridge",status=~"5.."}[5m]))
+              / sum by (app) (rate(http_server_requests_seconds_count{namespace="talentbridge"}[5m])) > 0.05
+            for: 5m
+            labels: { severity: warning }
+            annotations: { summary: "Plus de 5 % d'erreurs sur {{ $labels.app }}" }
+          - alert: MemoireJavaElevee
+            expr: |
+              sum by (app) (jvm_memory_used_bytes{namespace="talentbridge",area="heap"})
+              / sum by (app) (jvm_memory_max_bytes{namespace="talentbridge",area="heap"}) > 0.85
+            for: 5m
+            labels: { severity: warning }
+            annotations: { summary: "Heap élevé sur {{ $labels.app }}" }
+          - alert: RedemarragesFrequents
+            expr: increase(kube_pod_container_status_restarts_total{namespace="talentbridge"}[10m]) > 2
+            labels: { severity: warning }
+            annotations: { summary: "{{ $labels.pod }} redémarre en boucle" }
+          - alert: ReponseIALente
+            expr: |
+              sum(rate(gen_ai_client_operation_seconds_sum[10m]))
+              / sum(rate(gen_ai_client_operation_seconds_count[10m])) > 60
+            for: 5m
+            labels: { severity: warning }
+            annotations: { summary: "Les appels IA dépassent 60 s en moyenne" }
+          - alert: CircuitOuvert
+            expr: resilience4j_circuitbreaker_state{namespace="talentbridge",state="open"} == 1
+            for: 1m
+            labels: { severity: warning }
+            annotations: { summary: "Circuit {{ $labels.name }} ouvert sur {{ $labels.app }}" }

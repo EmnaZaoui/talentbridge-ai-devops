@@ -1,0 +1,22 @@
+admin:
+  existingSecret: grafana-auth
+service:
+  type: ClusterIP
+resources:
+  requests: { cpu: 50m, memory: 150Mi }
+  limits: { memory: 512Mi }
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus-server
+        isDefault: true
+sidecar:
+  dashboards:
+    enabled: true
+    label: grafana_dashboard
+    labelValue: "1"
+    searchNamespace: monitoring

@@ -19,6 +19,7 @@ pipeline {
         AWS_REGION = 'us-east-1'
         SERVICES = 'discovery-service gateway-service auth-service job-service recruitment-service agent-service web'
         TRIVY_IMAGE = 'aquasec/trivy:0.77.0'
+        TRIVY_DB_REPOS = 'ghcr.io/aquasecurity/trivy-db:2 public.ecr.aws/aquasecurity/trivy-db:2'
         DOCKER_BUILDKIT = '1'
     }
 
@@ -44,7 +45,6 @@ pipeline {
                     docker run --rm \
                         -v "$WORKSPACE:/src" \
                         $TRIVY_IMAGE fs --scanners secret --exit-code 1 \
-                        --db-repository ghcr.io/aquasecurity/trivy-db:2 \
                         --skip-dirs "**/target" --skip-dirs "**/node_modules" /src
                 '''
             }

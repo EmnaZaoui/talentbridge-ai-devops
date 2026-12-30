@@ -18,3 +18,7 @@ livenessProbe:
 readinessProbe:
   httpGet: { path: /actuator/health/readiness, port: 8080 }
 persistence: { enabled: false }
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/path: /actuator/prometheus
+  prometheus.io/port: "8080"

@@ -19,3 +19,7 @@ livenessProbe:
 readinessProbe:
   httpGet: { path: /actuator/health/readiness, port: 8083 }
 persistence: { enabled: true, claim: cv-storage, size: 2Gi, mountPath: /app/storage/cvs }
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/path: /actuator/prometheus
+  prometheus.io/port: "8083"

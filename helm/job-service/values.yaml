@@ -1,0 +1,21 @@
+replicaCount: 1
+strategy: RollingUpdate
+image: { tag: "" }
+containerPort: 8082
+service: { type: ClusterIP, port: 8082 }
+podSecurityContext: { runAsNonRoot: true, runAsUser: 10001 }
+envFrom:
+  - configMapRef: { name: talentbridge-config }
+  - secretRef: { name: talentbridge-secrets }
+resources:
+  requests: { cpu: 100m, memory: 450Mi }
+  limits: { memory: 768Mi }
+startupProbe:
+  httpGet: { path: /actuator/health/liveness, port: 8082 }
+  periodSeconds: 10
+  failureThreshold: 30
+livenessProbe:
+  httpGet: { path: /actuator/health/liveness, port: 8082 }
+readinessProbe:
+  httpGet: { path: /actuator/health/readiness, port: 8082 }
+persistence: { enabled: false }

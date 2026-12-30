@@ -1,0 +1,7 @@
+global:
+  registry: talentbridge
+  tag: dev
+  storageClass: hostpath
+createStorageClass: false
+service:
+  type: ClusterIP

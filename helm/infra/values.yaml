@@ -1,0 +1,9 @@
+createStorageClass: true
+config:
+  EUREKA_URL: http://discovery-service:8761/eureka
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+  DB_HOST: postgres
+  DB_USERNAME: postgres
+  OLLAMA_URL: http://ollama:11434
+  OLLAMA_MODEL: llama3.2:3b
+  OLLAMA_EMBEDDING_MODEL: nomic-embed-text:latest

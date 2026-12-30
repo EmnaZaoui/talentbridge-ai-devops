@@ -1,0 +1,28 @@
+{{- if .Values.createStorageClass }}
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ .Values.global.storageClass }}
+provisioner: ebs.csi.aws.com
+parameters: { type: gp3, encrypted: "true" }
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+---
+  {{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: talentbridge-config
+data:
+  {{- toYaml .Values.config | nindent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+data:
+  init.sql: |
+    CREATE DATABASE auth_db;
+    CREATE DATABASE job_db;
+    CREATE DATABASE recruitment_db;
+    CREATE DATABASE ai_db;

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: infra
+description: PostgreSQL, Ollama et configuration commune
+version: 1.0.0

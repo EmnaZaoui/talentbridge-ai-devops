@@ -1,0 +1,20 @@
+replicaCount: 1
+strategy: RollingUpdate
+image: { tag: "" }
+containerPort: 8761
+service: { type: ClusterIP, port: 8761 }
+podSecurityContext: { runAsNonRoot: true, runAsUser: 10001 }
+envFrom:
+  - configMapRef: { name: talentbridge-config }
+resources:
+  requests: { cpu: 100m, memory: 450Mi }
+  limits: { memory: 768Mi }
+startupProbe:
+  httpGet: { path: /actuator/health/liveness, port: 8761 }
+  periodSeconds: 10
+  failureThreshold: 30
+livenessProbe:
+  httpGet: { path: /actuator/health/liveness, port: 8761 }
+readinessProbe:
+  httpGet: { path: /actuator/health/readiness, port: 8761 }
+persistence: { enabled: false }

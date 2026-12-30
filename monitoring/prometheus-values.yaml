@@ -1,0 +1,8 @@
+server:
+  persistentVolume:
+    enabled: true
+    size: 5Gi
+    storageClass: tb-gp3
+alertmanager:
+  persistence:
+    enabled: false
